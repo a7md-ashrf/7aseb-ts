@@ -6,6 +6,7 @@ test-results
 playwright-report
 assets
 src/main/data/migrations
+src/shared/i18n/messages.generated.ts
 package-lock.json
 LICENSE
 *.md

@@ -6,22 +6,24 @@ directories:
   buildResources: build
 files:
   - '!**/.vscode/*'
-  - '!src/*'
-  - '!tests/*'
-  - '!scripts/*'
-  - '!assets/*'
-  - '!build/*'
+  - '!src/**'
+  - '!tests/**'
+  - '!scripts/**'
+  - '!assets/**'
+  - '!build/**'
+  - '!.agents/**'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
   - '!vitest.config.{js,ts,mjs,cjs,mts,cts}'
   - '!playwright.config.{js,ts,mjs,cjs,mts,cts}'
   - '!eslint.config.mjs'
   - '!{.prettierrc,.prettierignore,.editorconfig,.gitignore,.env,.env.example}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
-  - '!{README.md,AGENTS.md}'
+  - '!{README.md,AGENTS.md,Makefile}'
   - '!{package-lock.json,yarn.lock,pnpm-lock.yaml}'
-  - '!release/*'
-  - '!test-results/*'
-  - '!playwright-report/*'
+  - '!release/**'
+  - '!test-results/**'
+  - '!playwright-report/**'
+  - '!**/*.map'
 extraResources:
   - from: assets
     to: assets
@@ -30,8 +32,8 @@ extraResources:
 asarUnpack:
   - '**/*.node'
   - 'node_modules/@img/**'
+  - 'node_modules/@node-rs/**'
   - 'node_modules/sharp/**'
-  - 'node_modules/argon2/**'
 mac:
   category: public.app-category.business
   icon: build/icon.png

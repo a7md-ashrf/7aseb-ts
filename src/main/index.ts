@@ -12,7 +12,9 @@ import { app, BrowserWindow, dialog, nativeImage } from 'electron';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { toAppError } from '@shared/domain/errors';
+import { t } from '@shared/i18n';
 import { registerIpc } from './ipc/register';
+import { initLogging } from './platform/logging';
 import { ensureDirs, resolvePaths, type Paths } from './platform/paths';
 import { acquireInstanceLock, type InstanceLock } from './platform/single_instance';
 import { initServices, type Services } from './services';
@@ -32,7 +34,7 @@ function loadDotenv(): void {
 
 function failStartup(error: unknown): void {
   const failure = toAppError(error);
-  const message = `تعذر تشغيل حاسب:\n${failure.key}\n\n${failure.detail ?? ''}`;
+  const message = `تعذر تشغيل حاسب:\n${t('ar', failure.key)}\n\n${failure.detail ?? ''}`;
   console.error(message);
   try {
     dialog.showErrorBox(APP_TITLE, message);
@@ -73,7 +75,12 @@ function bootstrap(): void {
   void (async () => {
     try {
       instanceLock = await acquireInstanceLock(paths.lockPath);
-      services = initServices(paths);
+      try {
+        initLogging(paths.logDir);
+      } catch (error) {
+        console.error(`logging unavailable: ${toAppError(error).logDetail()}`);
+      }
+      services = await initServices(paths, { devBuild: !app.isPackaged });
       registerIpc(services);
       await app.whenReady();
 
