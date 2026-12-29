@@ -22,10 +22,11 @@ npm run test:e2e      # Playwright Electron smoke tests (needs a build first)
 npm run typecheck     # tsc for main/preload/shared and renderer
 npm run lint          # ESLint
 npm run format:check  # Prettier check
+npm run verify        # format:check + typecheck + lint + test
 npm run dist          # build + electron-builder package
 ```
 
-`make verify` runs the complete gate (format check, typecheck, lint, tests).
+`make verify` runs the same complete gate via `npm run verify`.
 
 ## Packaging
 
@@ -39,7 +40,40 @@ npm run dist:linux  # Linux AppImage + deb
 `electron-builder.yml` uses `appId: com.a7md.haseb`, `productName: 7aseb` and bundles only
 `out/` plus production dependencies. `assets/` and `LICENSE` are shipped through
 `extraResources`; `sharp` and `@node-rs/argon2` native binaries are unpacked from the asar
-(`asarUnpack`). The macOS build is unsigned (`identity: null`) for local use.
+(`asarUnpack`). Artifact names follow `7aseb-<version>-<platform>-<arch>.<ext>`.
+
+## Releases (GitHub Actions)
+
+- **CI** (`.github/workflows/ci.yml`): runs `npm ci` and `npm run verify` on pushes to
+  `main`/`master` and on pull requests.
+- **Release** (`.github/workflows/release.yml`):
+  - Triggered by pushing a version tag that matches `package.json` (`0.1.0`,
+    `0.2.0-beta.1`, …; no `v` prefix), or manually via `workflow_dispatch` with an existing
+    `tag` input.
+  - `prepare` validates the tag/version and creates or reuses a draft GitHub release with notes
+    generated from commits since the previous version tag.
+  - `verify` runs `npm run verify` on the tagged commit.
+  - `build` runs Linux x64 (`ubuntu-latest`), macOS arm64 (`macos-latest`), macOS x64
+    (`macos-26-intel`) and Windows x64 (`windows-latest`) in parallel, uploads the artifacts
+    and per-platform `SHA256SUMS-<platform>.txt` to the draft release.
+  - `verify-release` downloads the draft assets, verifies every expected file and hash with
+    `scripts/release-assets.cjs`, writes the combined `SHA256SUMS.txt`, and uploads it.
+  - `publish-release` publishes the verified draft; versions with a hyphen suffix are
+    prereleases, stable versions become Latest. Already published releases are never
+    overwritten.
+  - Expected assets: `7aseb-<version>-linux-x86_64.AppImage`,
+    `7aseb-<version>-linux-amd64.deb`, `7aseb-<version>-mac-{arm64,x64}.{dmg,zip}`,
+    `7aseb-<version>-win-x64.{exe,zip}`, plus the checksum files.
+  - Optional signing secrets: `MAC_CERTS`, `MAC_CERTS_PASSWORD` (plus `APPLE_ID`,
+    `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` for notarization) and `WINDOWS_CERTS`,
+    `WINDOWS_CERTS_PASSWORD`. Without them artifacts are unsigned.
+
+To cut a release: bump `version` in `package.json`, commit, then:
+
+```bash
+git tag 0.1.0
+git push origin main --tags
+```
 
 ## Environment overrides
 

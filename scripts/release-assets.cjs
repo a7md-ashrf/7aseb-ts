@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+'use strict';
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+// electron-builder expands ${arch} to x86_64/amd64 for Linux AppImage/deb artifacts.
+const PLATFORM_ARTIFACTS = {
+  'linux-x64': ['linux-x86_64.AppImage', 'linux-amd64.deb'],
+  'mac-arm64': ['mac-arm64.dmg', 'mac-arm64.zip'],
+  'mac-x64': ['mac-x64.dmg', 'mac-x64.zip'],
+  'win-x64': ['win-x64.exe', 'win-x64.zip'],
+};
+
+function expectedArtifactNames(version, platform) {
+  const artifacts = PLATFORM_ARTIFACTS[platform];
+  if (!artifacts) throw new Error(`Unknown release platform: ${platform}`);
+  return artifacts.map((artifact) => `7aseb-${version}-${artifact}`);
+}
+
+function platformChecksumName(platform) {
+  return `SHA256SUMS-${platform}.txt`;
+}
+
+function sha256File(filePath) {
+  const hash = crypto.createHash('sha256');
+  hash.update(fs.readFileSync(filePath));
+  return hash.digest('hex');
+}
+
+function parseChecksumFile(filePath) {
+  const entries = new Map();
+  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    if (line.trim() === '') continue;
+    const match = /^([0-9a-f]{64}) {2}(.+)$/.exec(line);
+    if (!match) throw new Error(`Malformed checksum line in ${path.basename(filePath)}`);
+    const [, hash, name] = match;
+    if (entries.has(name)) throw new Error(`Duplicate checksum entry for ${name}`);
+    entries.set(name, hash);
+  }
+  return entries;
+}
+
+function createChecksums({ dir, platform, version, out }) {
+  const names = expectedArtifactNames(version, platform);
+  const displayDir = dir.replace(/\\/g, '/').replace(/\/+$/, '');
+  const lines = [];
+  const files = [];
+  for (const name of names) {
+    const filePath = path.join(dir, name);
+    if (!fs.existsSync(filePath)) {
+      throw new Error(`Missing expected artifact: ${name}`);
+    }
+    lines.push(`${sha256File(filePath)}  ${name}`);
+    files.push(`${displayDir}/${name}`);
+  }
+  const outPath = out ?? path.join(dir, platformChecksumName(platform));
+  fs.writeFileSync(outPath, `${lines.join('\n')}\n`, 'utf8');
+  return { outPath, files, names };
+}
+
+function verifyChecksums({ dir, version }) {
+  const expectedAll = new Set();
+  const mergedEntries = [];
+  for (const platform of Object.keys(PLATFORM_ARTIFACTS)) {
+    const checksumPath = path.join(dir, platformChecksumName(platform));
+    if (!fs.existsSync(checksumPath)) {
+      throw new Error(`Missing platform checksum file: ${platformChecksumName(platform)}`);
+    }
+    const expected = expectedArtifactNames(version, platform);
+    const entries = parseChecksumFile(checksumPath);
+    if (entries.size !== expected.length) {
+      throw new Error(`Unexpected checksum entry count for ${platform}`);
+    }
+    for (const name of expected) {
+      expectedAll.add(name);
+      const expectedHash = entries.get(name);
+      if (!expectedHash) throw new Error(`Missing checksum for ${name}`);
+      const filePath = path.join(dir, name);
+      if (!fs.existsSync(filePath)) throw new Error(`Missing release artifact: ${name}`);
+      const actualHash = sha256File(filePath);
+      if (actualHash !== expectedHash) throw new Error(`Checksum mismatch for ${name}`);
+      mergedEntries.push({ name, hash: expectedHash });
+    }
+    for (const name of entries.keys()) {
+      if (!expected.includes(name)) throw new Error(`Unexpected checksum entry for ${name}`);
+    }
+  }
+
+  for (const entry of fs.readdirSync(dir)) {
+    if (entry === 'SHA256SUMS.txt' || /^SHA256SUMS-.+\.txt$/.test(entry)) continue;
+    if (!expectedAll.has(entry)) throw new Error(`Unexpected release asset: ${entry}`);
+  }
+
+  mergedEntries.sort((left, right) => left.name.localeCompare(right.name));
+  const checksumFile = path.join(dir, 'SHA256SUMS.txt');
+  fs.writeFileSync(
+    checksumFile,
+    `${mergedEntries.map((entry) => `${entry.hash}  ${entry.name}`).join('\n')}\n`,
+    'utf8',
+  );
+  return { checksumFile, artifacts: mergedEntries.map((entry) => entry.name) };
+}
+
+function parseOptions(options) {
+  const parsed = {};
+  for (let index = 0; index < options.length; index += 2) {
+    const key = options[index];
+    const value = options[index + 1];
+    if (!key || !key.startsWith('--') || value === undefined) {
+      throw new Error(`Expected --option value pairs, got: ${options.join(' ')}`);
+    }
+    parsed[key.slice(2)] = value;
+  }
+  return parsed;
+}
+
+function requireOptions(options, names) {
+  for (const name of names) {
+    if (!options[name]) throw new Error(`Missing --${name}`);
+  }
+}
+
+async function main(args) {
+  const [command, ...rest] = args;
+  const options = parseOptions(rest);
+  if (command === 'create') {
+    requireOptions(options, ['dir', 'platform', 'version']);
+    const result = createChecksums({
+      dir: options.dir,
+      platform: options.platform,
+      version: options.version,
+      ...(options.out ? { out: options.out } : {}),
+    });
+    for (const file of result.files) console.log(file);
+    return;
+  }
+  if (command === 'verify') {
+    requireOptions(options, ['dir', 'version']);
+    const result = verifyChecksums({ dir: options.dir, version: options.version });
+    console.log(`Verified ${result.artifacts.length} release artifacts`);
+    return;
+  }
+  throw new Error(
+    'Usage: release-assets.cjs <create|verify> --dir <dir> --version <version> [--platform <platform>]',
+  );
+}
+
+if (require.main === module) {
+  main(process.argv.slice(2)).catch((error) => {
+    console.error(`[release-assets] ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  PLATFORM_ARTIFACTS,
+  createChecksums,
+  expectedArtifactNames,
+  platformChecksumName,
+  verifyChecksums,
+};

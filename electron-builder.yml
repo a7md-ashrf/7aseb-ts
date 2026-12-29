@@ -37,18 +37,23 @@ asarUnpack:
 mac:
   category: public.app-category.business
   icon: build/icon.png
-  identity: null
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  artifactName: '7aseb-${version}-mac-${arch}.${ext}'
   target:
     - dmg
     - zip
 win:
   icon: build/icon.png
+  artifactName: '7aseb-${version}-win-${arch}.${ext}'
   target:
     - nsis
     - zip
 linux:
   icon: build/icon.png
   category: Office
+  executableName: 7aseb
+  artifactName: '7aseb-${version}-linux-${arch}.${ext}'
   target:
     - AppImage
     - deb
@@ -56,3 +61,6 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 7aseb

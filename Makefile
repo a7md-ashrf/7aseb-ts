@@ -47,7 +47,8 @@ test: ## Run unit and integration tests
 test-e2e: ## Run Electron end-to-end tests (Playwright)
 	$(NPM) run test:e2e
 
-verify: fmt-check typecheck lint test ## Complete quality gate
+verify: ## Complete quality gate (npm run verify)
+	$(NPM) run verify
 
 package: ## Build distributables for the current platform
 	$(NPM) run dist

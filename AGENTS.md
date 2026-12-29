@@ -102,14 +102,40 @@ make package          # alias for npm run dist
 ## Packaging
 
 - `electron-builder.yml`: `appId: com.a7md.haseb`, `productName: 7aseb`, output `release/`.
-  Targets: mac `dmg` + `zip`, win `nsis` + `zip`, linux `AppImage` + `deb`.
+  Targets: mac `dmg` + `zip`, win `nsis` + `zip`, linux `AppImage` + `deb`. Artifact names:
+  `7aseb-${version}-{mac-${arch}.{dmg,zip},win-${arch}.{exe,zip},linux-${arch}.{AppImage,deb}}`
+  (electron-builder expands `${arch}` to `x86_64`/`amd64` for Linux AppImage/deb).
 - `files` excludes source/tests/scripts/assets/build/docs; only `out/**` and production
   `node_modules` go into `app.asar`.
 - `assets/` (verbatim copy of the Rust assets) and `LICENSE` are shipped via
   `extraResources` → `process.resourcesPath/assets` in packaged builds.
 - `asarUnpack` unpacks native binaries for `sharp` (`@img/*`) and `@node-rs/argon2`.
-- macOS build is unsigned (`identity: null`); verified locally that the packaged app launches,
-  loads assets, sharp and argon2, migrates a fresh DB, and serves the IPC bridge.
+- Signing is driven by CI env/secrets (`CSC_IDENTITY_AUTO_DISCOVERY=false` when unsigned;
+  optional `MAC_CERTS`/`WINDOWS_CERTS`). Verified locally that the unsigned packaged app
+  launches, loads assets, sharp and argon2, migrates a fresh DB, and serves the IPC bridge.
+
+## Release automation
+
+- `.github/workflows/ci.yml` — push to `main`/`master` and PRs: `npm ci` + `npm run verify`
+  (Node 24, ubuntu-latest).
+- `.github/workflows/release.yml` — inspired by `../7asebCafe/.github/workflows/release.yml`.
+  Triggers on pushed version tags (`[0-9]*`, must equal `package.json` version; no `v` prefix)
+  or `workflow_dispatch` with an existing `tag`. Jobs: `prepare` (validates tag/version, creates
+  or reuses draft release with generated notes from commits since the previous version tag) →
+  `verify` (`npm run verify`) → `build` matrix (linux-x64 `ubuntu-latest`, mac-arm64
+  `macos-latest`, mac-x64 `macos-26-intel`, win-x64 `windows-latest`; each runs `npm ci`,
+  `npm run build`, `electron-builder --publish never`, creates per-platform checksums, uploads to
+  the draft) → `verify-release` (downloads draft assets, runs
+  `scripts/release-assets.cjs verify`) → `publish-release` (marks draft published; hyphen
+  versions are prereleases, stable versions Latest; refuses to overwrite published releases).
+- `scripts/release-assets.cjs` (copied from 7asebCafe, adapted for our artifact names): `create
+  --dir <dir> --platform <platform> --version <version>` prints expected artifact paths and
+  writes `SHA256SUMS-<platform>.txt`; `verify --dir <dir> --version <version>` validates every
+  platform's checksum file + artifacts and writes `SHA256SUMS.txt`.
+- Release assets are `7aseb-<version>-linux-x86_64.AppImage`,
+  `7aseb-<version>-linux-amd64.deb`, `7aseb-<version>-mac-{arm64,x64}.{dmg,zip}`,
+  `7aseb-<version>-win-x64.{exe,zip}` and `SHA256SUMS*.txt`.
+- To release: bump `package.json` version, commit, `git tag 0.1.0 && git push origin main --tags`.
 
 ## Gotchas
 
