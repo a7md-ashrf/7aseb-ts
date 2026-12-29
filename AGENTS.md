@@ -136,6 +136,14 @@ make package          # alias for npm run dist
   `7aseb-<version>-linux-amd64.deb`, `7aseb-<version>-mac-{arm64,x64}.{dmg,zip}`,
   `7aseb-<version>-win-x64.{exe,zip}` and `SHA256SUMS*.txt`.
 - To release: bump `package.json` version, commit, `git tag 0.1.0 && git push origin main --tags`.
+- **GitHub Actions quirks:** `npm ci` on Linux requires optional `@electron/windows-sign`
+  entries to be present in `package-lock.json` (repair by regenerating the lockfile with a full
+  `npm install --ignore-scripts` from a clean resolution, not just `--package-lock-only`).
+  `tests/main/i18n.test.ts` skips the sibling-Rust-source comparison when `../7aseb-rs` is not
+  checked out (CI).
+- Verified: release `0.1.0` was built and published by `.github/workflows/release.yml`
+  (prepare → verify → linux-x64/mac-arm64/mac-x64/win-x64 builds → verify-release →
+  publish-release), with all 8 artifacts + `SHA256SUMS*.txt` attached. `ci.yml` Verify job passed.
 
 ## Gotchas
 
