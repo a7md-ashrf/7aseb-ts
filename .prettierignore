@@ -1,0 +1,11 @@
+node_modules
+out
+dist
+release
+test-results
+playwright-report
+assets
+src/main/data/migrations
+package-lock.json
+LICENSE
+*.md

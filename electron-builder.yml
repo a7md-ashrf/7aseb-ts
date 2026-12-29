@@ -1,0 +1,56 @@
+appId: com.a7md.haseb
+productName: 7aseb
+copyright: Copyright © 2026 a7md-ashrf
+directories:
+  output: release
+  buildResources: build
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!tests/*'
+  - '!scripts/*'
+  - '!assets/*'
+  - '!build/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!vitest.config.{js,ts,mjs,cjs,mts,cts}'
+  - '!playwright.config.{js,ts,mjs,cjs,mts,cts}'
+  - '!eslint.config.mjs'
+  - '!{.prettierrc,.prettierignore,.editorconfig,.gitignore,.env,.env.example}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!{README.md,AGENTS.md}'
+  - '!{package-lock.json,yarn.lock,pnpm-lock.yaml}'
+  - '!release/*'
+  - '!test-results/*'
+  - '!playwright-report/*'
+extraResources:
+  - from: assets
+    to: assets
+  - from: LICENSE
+    to: LICENSE
+asarUnpack:
+  - '**/*.node'
+  - 'node_modules/@img/**'
+  - 'node_modules/sharp/**'
+  - 'node_modules/argon2/**'
+mac:
+  category: public.app-category.business
+  icon: build/icon.png
+  identity: null
+  target:
+    - dmg
+    - zip
+win:
+  icon: build/icon.png
+  target:
+    - nsis
+    - zip
+linux:
+  icon: build/icon.png
+  category: Office
+  target:
+    - AppImage
+    - deb
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
